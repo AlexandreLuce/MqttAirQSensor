@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.1] - 2026-12-17
+
+### Corrigé
+- Interface OTA : la barre de progression disparaît quand une mise à jour est refusée ou interrompue (elle restait pleine à côté du message d'erreur).
+- Interface OTA : le fichier est désélectionné après une mise à jour réussie, pour ne pas le réinstaller par erreur.
+- Interface OTA : le message passe de « validation automatique après 30 s » à « mise à jour validée » une fois le firmware confirmé.
+- Interface OTA : un retour automatique à la version précédente (firmware qui plante au démarrage ou avant sa validation) est signalé au lieu d'un faux « mise à jour réussie ».
+
 ## [2.1.0] - 2026-12-17
 
 ### Ajouté

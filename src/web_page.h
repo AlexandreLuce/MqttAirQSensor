@@ -154,9 +154,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   border-radius:12px;background:rgba(0,0,0,.18);margin:12px 0}
 .file input{display:none}
 .file .fn{font-size:13px;color:var(--muted);word-break:break-all}
-.ota-bar{height:10px;border-radius:10px;background:rgba(255,255,255,.07);overflow:hidden;margin:12px 0 6px;display:none}
+.ota-bar{height:10px;border-radius:10px;background:rgba(255,255,255,.07);overflow:hidden;margin:12px 0 0;display:none}
 .ota-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
-.ota-msg{font-size:13px;min-height:18px}
+.ota-msg{font-size:13px;min-height:18px;margin-top:8px}
 .ota-msg.err{color:#fca5a5}.ota-msg.ok{color:#6ee7b7}
 a{color:var(--accent)}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:28px}
@@ -513,9 +513,13 @@ function render(s){
   $("iHeap").textContent=Math.round(d.heap/1024)+" Ko";
   $("iBuilt").textContent=d.built||"—";
   $("iPart").textContent=(d.partition||"—")+(d.ota_pending?" · en validation":"");
+  lastPartition=d.partition;
+  otaFollow(d);
 }
 
 let otaBusy=false;
+let lastPartition=null; /* running partition, as last reported */
+let otaWatch=null;      /* partition of a new firmware waiting for its validation */
 async function refresh(){
   if(otaBusy)return;
   try{
@@ -589,11 +593,23 @@ $("bri").oninput=e=>{
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function otaStatus(msg,kind){const m=$("otaMsg");m.textContent=msg;m.className="ota-msg"+(kind?" "+kind:"");}
 function otaProgress(p){$("otaBarWrap").style.display="block";$("otaBar").style.width=p+"%";}
+function otaHideBar(){$("otaBarWrap").style.display="none";}
 function otaLock(on){otaBusy=on;$("otaBtn").disabled=on||!$("otaFile").files.length;$("otaFile").disabled=on;}
+function otaClearFile(){$("otaFile").value="";$("otaName").textContent="Aucun fichier sélectionné";}
+function otaFollow(d){
+  if(!otaWatch||otaBusy)return;
+  if(d.partition!==otaWatch){
+    otaWatch=null;otaHideBar();
+    otaStatus(`Le nouveau firmware s'est arrêté avant sa validation : retour automatique à la version ${d.version} (${d.partition}).`,"err");
+  }else if(!d.ota_pending){
+    otaWatch=null;
+    otaStatus(`Mise à jour validée : version ${d.version} (${d.partition}).`,"ok");
+  }
+}
 $("otaFile").onchange=()=>{
   const f=$("otaFile").files[0];
   $("otaName").textContent=f?`${f.name} · ${Math.round(f.size/1024)} Ko`:"Aucun fichier sélectionné";
-  $("otaBtn").disabled=!f;otaStatus("");$("otaBarWrap").style.display="none";
+  $("otaBtn").disabled=!f;otaStatus("");otaHideBar();otaWatch=null;
 };
 /* same checks as the device, to answer before sending the file */
 async function checkImage(f){
@@ -604,14 +620,25 @@ async function checkImage(f){
   if(v.getUint32(32,true)!==0xABCD5432)return "Image complète (factory) ou bootloader : choisir le fichier firmware.bin.";
   return "";
 }
-async function waitReboot(){
+async function waitReboot(prevPart){
   const t0=Date.now();await sleep(5000);
   while(Date.now()-t0<120000){
     try{
       const s=await (await fetch("/api/status",{cache:"no-store"})).json();
       if(s.device.uptime<180){
-        otaLock(false);render(s);
-        otaStatus(`Mise à jour réussie : version ${s.device.version} (${s.device.partition}). Validation automatique après 30 s de fonctionnement.`,"ok");
+        const d=s.device;
+        otaClearFile();otaLock(false);
+        if(d.partition===prevPart){
+          /* an OTA image always goes to the other partition: back here means rollback */
+          otaHideBar();
+          otaStatus(`Le nouveau firmware n'a pas démarré correctement : retour automatique à la version ${d.version} (${d.partition}).`,"err");
+        }else if(d.ota_pending){
+          otaWatch=d.partition;
+          otaStatus(`Mise à jour installée : version ${d.version} (${d.partition}). Validation automatique après 30 s de fonctionnement…`);
+        }else{
+          otaStatus(`Mise à jour réussie : version ${d.version} (${d.partition}).`,"ok");
+        }
+        render(s);
         return;
       }
     }catch(e){}
@@ -623,15 +650,16 @@ $("otaBtn").onclick=async()=>{
   const f=$("otaFile").files[0];if(!f)return;
   const err=await checkImage(f);if(err){otaStatus(err,"err");return;}
   if(!confirm(`Installer ${f.name} ? L'appareil redémarrera à la fin.`))return;
+  const prevPart=lastPartition;otaWatch=null;
   const fd=new FormData();fd.append("firmware",f,f.name);
   const x=new XMLHttpRequest();x.open("POST","/api/update");
   x.upload.onprogress=e=>{if(e.lengthComputable){const p=e.loaded/e.total*100;otaProgress(p);otaStatus(`Envoi… ${Math.round(p)} %`);}};
   x.onload=()=>{
     let j={};try{j=JSON.parse(x.responseText);}catch(e){}
-    if(x.status===200&&j.ok){otaProgress(100);otaStatus("Installée. Redémarrage de l'appareil…");waitReboot();}
-    else{otaLock(false);otaStatus(j.message||"Échec de la mise à jour.","err");}
+    if(x.status===200&&j.ok){otaProgress(100);otaStatus("Installée. Redémarrage de l'appareil…");waitReboot(prevPart);}
+    else{otaLock(false);otaHideBar();otaStatus(j.message||"Échec de la mise à jour.","err");}
   };
-  x.onerror=()=>{otaLock(false);otaStatus("Connexion interrompue pendant l'envoi.","err");};
+  x.onerror=()=>{otaLock(false);otaHideBar();otaStatus("Connexion interrompue pendant l'envoi.","err");};
   otaLock(true);otaProgress(0);otaStatus("Envoi…");x.send(fd);
 };
 $("restartBtn").onclick=()=>{if(confirm("Redémarrer l'appareil ?"))post("/api/restart",{});};

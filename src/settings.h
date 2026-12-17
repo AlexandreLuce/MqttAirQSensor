@@ -8,7 +8,7 @@
 
 #define PROJECT_NAME "MqttAirQSensor"
 #ifndef FW_VERSION
-#define FW_VERSION "2.1.0"
+#define FW_VERSION "2.1.1"
 #endif
 
 // Optional compile-time defaults, used only when nothing is stored in NVS yet.

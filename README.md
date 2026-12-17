@@ -71,16 +71,16 @@ Télécharger `MqttAirQSensor-vX.Y.Z-factory.bin` depuis la [dernière release](
 
   ```bash
   pip install esptool
-  esptool.py --chip esp32s3 write_flash 0x0 MqttAirQSensor-v2.1.0-factory.bin
+  esptool.py --chip esp32s3 write_flash 0x0 MqttAirQSensor-v2.1.1-factory.bin
   ```
 
 > L'image `factory` efface les réglages enregistrés. Pour **mettre à jour** un capteur déjà installé, utiliser
 > plutôt la [mise à jour par l'interface web](#mise-à-jour-du-firmware-ota). Par USB en gardant les réglages,
 > écrire `boot_app0.bin` **et** `firmware.bin` (après une mise à jour OTA, le capteur peut tourner sur la
 > 2e partition ; `boot_app0.bin` le ramène sur la 1re) :
-> `esptool.py --chip esp32s3 write_flash 0xe000 MqttAirQSensor-v2.1.0-boot_app0.bin 0x10000 MqttAirQSensor-v2.1.0-firmware.bin`
+> `esptool.py --chip esp32s3 write_flash 0xe000 MqttAirQSensor-v2.1.1-boot_app0.bin 0x10000 MqttAirQSensor-v2.1.1-firmware.bin`
 >
-> Un capteur en **v2.0.0** n'a pas encore l'OTA : le passer une fois en v2.1.0 par USB.
+> Un capteur en **v2.0.0** n'a pas encore l'OTA : le passer une fois en v2.1.1 par USB.
 
 Si la carte n'est pas détectée : maintenir **BOOT**, appuyer sur **RESET**, relâcher **BOOT**, puis relancer.
 
@@ -141,7 +141,7 @@ Sécurités :
 En ligne de commande :
 
 ```bash
-curl -F "firmware=@MqttAirQSensor-v2.1.0-firmware.bin" http://mqttairqsensor-xxxx.local/api/update
+curl -F "firmware=@MqttAirQSensor-v2.1.1-firmware.bin" http://mqttairqsensor-xxxx.local/api/update
 ```
 
 ## Code couleur de la LED
