@@ -12,6 +12,7 @@
 
 ### Modifié
 - Mise à jour par USB : écrire aussi `boot_app0.bin` (le capteur peut tourner sur la 2e partition après une mise à jour OTA).
+- Plateforme PlatformIO figée sur `espressif32 @ 7.0.1` (Arduino-ESP32 2.0.17) : les versions plus récentes embarquent Arduino-ESP32 3.x/4.x, incompatible.
 
 ## [2.0.0] - 2026-12-17
 

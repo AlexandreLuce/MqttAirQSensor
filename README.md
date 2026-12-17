@@ -87,7 +87,7 @@ Si la carte n'est pas détectée : maintenir **BOOT**, appuyer sur **RESET**, re
 ### Option 2 — compiler avec PlatformIO
 
 1. Installer [VS Code](https://code.visualstudio.com/) et l'extension PlatformIO, puis cloner ce dépôt.
-2. Ouvrir le dossier : les bibliothèques s'installent automatiquement.
+2. Ouvrir le dossier : la plateforme (`espressif32 @ 7.0.1`, soit Arduino-ESP32 2.0.17) et les bibliothèques s'installent automatiquement. Le projet n'est pas compatible avec Arduino-ESP32 3.x ou plus récent.
 3. `PlatformIO: Upload` (ou `pio run -t upload`).
 
 Options de compilation facultatives dans [platformio.ini](platformio.ini) (`build_flags`) : logs série (`-D DEBUG=1`),
