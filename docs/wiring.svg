@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" width="920" height="560" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <title>MqttAirQSensor - schéma de câblage ESP32-S3 / ENS160 + AHT21</title>
+  <defs>
+    <linearGradient id="pcbEsp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f2937"/><stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="pcbMod" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <radialGradient id="ledGlow">
+      <stop offset="0" stop-color="#86efac"/><stop offset="0.5" stop-color="#22c55e" stop-opacity=".7"/><stop offset="1" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="560" rx="18" fill="#f8fafc"/>
+  <text x="460" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">MqttAirQSensor — câblage</text>
+  <text x="460" y="64" text-anchor="middle" font-size="13" fill="#64748b">Bus I2C · alimentation 3,3 V · LED RGB intégrée à la carte</text>
+
+  <!-- ===================== ESP32-S3 ===================== -->
+  <rect x="60" y="100" width="280" height="340" rx="14" fill="url(#pcbEsp)" stroke="#0f172a" stroke-width="2"/>
+  <text x="200" y="134" text-anchor="middle" font-size="18" font-weight="700" fill="#f8fafc">ESP32-S3</text>
+  <text x="200" y="154" text-anchor="middle" font-size="12" fill="#94a3b8">N16R8 · USB natif</text>
+  <!-- module RF -->
+  <rect x="110" y="172" width="120" height="92" rx="6" fill="#cbd5e1" stroke="#64748b"/>
+  <text x="170" y="214" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">ESP32-S3</text>
+  <text x="170" y="232" text-anchor="middle" font-size="11" fill="#475569">Wi-Fi 2,4 GHz</text>
+  <!-- LED -->
+  <circle cx="150" cy="320" r="26" fill="url(#ledGlow)"/>
+  <rect x="140" y="310" width="20" height="20" rx="3" fill="#e2e8f0" stroke="#94a3b8" opacity=".55"/>
+  <circle cx="150" cy="320" r="6" fill="#22c55e"/>
+  <text x="182" y="316" font-size="12" font-weight="600" fill="#f8fafc">LED WS2812</text>
+  <text x="182" y="332" font-size="11" fill="#94a3b8">GPIO 48 (intégrée)</text>
+  <!-- USB -->
+  <rect x="44" y="380" width="34" height="40" rx="5" fill="#9ca3af" stroke="#4b5563"/>
+  <text x="61" y="460" text-anchor="middle" font-size="11" fill="#475569">USB-C</text>
+  <text x="61" y="474" text-anchor="middle" font-size="11" fill="#475569">alim. + flash</text>
+
+  <!-- ESP32 pins -->
+  <g font-size="13" font-weight="600" fill="#f8fafc" text-anchor="end">
+    <text x="318" y="194">3V3</text>
+    <text x="318" y="254">GND</text>
+    <text x="318" y="314">GPIO 4</text>
+    <text x="318" y="374">GPIO 5</text>
+  </g>
+  <g fill="#fbbf24" stroke="#78350f" stroke-width="1.5">
+    <circle cx="340" cy="190" r="7"/><circle cx="340" cy="250" r="7"/><circle cx="340" cy="310" r="7"/><circle cx="340" cy="370" r="7"/>
+  </g>
+
+  <!-- ===================== Module ENS160 + AHT21 ===================== -->
+  <rect x="580" y="100" width="280" height="340" rx="14" fill="url(#pcbMod)" stroke="#172554" stroke-width="2"/>
+  <text x="720" y="134" text-anchor="middle" font-size="18" font-weight="700" fill="#f8fafc">ENS160 + AHT21</text>
+  <text x="720" y="154" text-anchor="middle" font-size="12" fill="#bfdbfe">module combiné I2C</text>
+  <rect x="690" y="180" width="140" height="70" rx="6" fill="#0f172a" stroke="#93c5fd"/>
+  <text x="760" y="210" text-anchor="middle" font-size="13" font-weight="700" fill="#f8fafc">ENS160</text>
+  <text x="760" y="228" text-anchor="middle" font-size="11" fill="#93c5fd">eCO₂ · TVOC · IQA</text>
+  <text x="760" y="242" text-anchor="middle" font-size="11" fill="#fde68a">adresse 0x53</text>
+  <rect x="690" y="268" width="140" height="70" rx="6" fill="#e2e8f0" stroke="#93c5fd"/>
+  <text x="760" y="298" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">AHT21</text>
+  <text x="760" y="316" text-anchor="middle" font-size="11" fill="#334155">température · humidité</text>
+  <text x="760" y="330" text-anchor="middle" font-size="11" fill="#b45309">adresse 0x38</text>
+
+  <!-- module pins -->
+  <g font-size="13" font-weight="600" fill="#f8fafc">
+    <text x="602" y="194">VIN</text>
+    <text x="602" y="254">GND</text>
+    <text x="602" y="314">SDA</text>
+    <text x="602" y="374">SCL</text>
+  </g>
+  <g fill="#fbbf24" stroke="#78350f" stroke-width="1.5">
+    <circle cx="580" cy="190" r="7"/><circle cx="580" cy="250" r="7"/><circle cx="580" cy="310" r="7"/><circle cx="580" cy="370" r="7"/>
+  </g>
+  <text x="720" y="400" text-anchor="middle" font-size="11" fill="#bfdbfe">ADD, CS, INT : non connectées</text>
+  <text x="720" y="416" text-anchor="middle" font-size="11" fill="#bfdbfe">(ADD au niveau haut → ENS160 en 0x53)</text>
+
+  <!-- ===================== Wires ===================== -->
+  <g fill="none" stroke-width="5" stroke-linecap="round">
+    <path d="M347 190 H573" stroke="#dc2626"/>
+    <path d="M347 250 H573" stroke="#111827"/>
+    <path d="M347 310 H573" stroke="#2563eb"/>
+    <path d="M347 370 H573" stroke="#ea580c"/>
+  </g>
+  <g font-size="13" font-weight="700" text-anchor="middle">
+    <rect x="410" y="170" width="100" height="22" rx="11" fill="#fee2e2"/><text x="460" y="186" fill="#b91c1c">3,3 V</text>
+    <rect x="410" y="230" width="100" height="22" rx="11" fill="#e5e7eb"/><text x="460" y="246" fill="#111827">masse</text>
+    <rect x="410" y="290" width="100" height="22" rx="11" fill="#dbeafe"/><text x="460" y="306" fill="#1d4ed8">SDA (données)</text>
+    <rect x="410" y="350" width="100" height="22" rx="11" fill="#ffedd5"/><text x="460" y="366" fill="#c2410c">SCL (horloge)</text>
+  </g>
+
+  <!-- notes -->
+  <text x="460" y="510" text-anchor="middle" font-size="12" fill="#475569">Les résistances de tirage I2C sont présentes sur le module. Broches modifiables dans src/main.cpp (SDA_PIN, SCL_PIN) et src/led.h (LED_PIN).</text>
+  <text x="460" y="530" text-anchor="middle" font-size="12" fill="#475569">Garder les fils I2C courts (&lt; 30 cm) ; éloigner le capteur de la chaleur de l'ESP32 pour une température juste.</text>
+</svg>

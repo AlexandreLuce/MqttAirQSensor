@@ -1,0 +1,13 @@
+# PlatformIO
+.pio/
+
+# Editor
+.vscode/
+
+# Local files kept from the original project (not part of this repository)
+public/
+notes.md
+
+# Local secrets, if any
+secrets.ini
+*.local.ini
