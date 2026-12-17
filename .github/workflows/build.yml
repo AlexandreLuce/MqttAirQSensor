@@ -1,0 +1,39 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Build firmware
+        run: pio run -e 4d_systems_esp32s3_gen4_r8n16
+
+      - name: Build tests (run on the board with "pio test -e test")
+        run: pio test -e test --without-uploading --without-testing
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: MqttAirQSensor-firmware
+          path: |
+            .pio/build/4d_systems_esp32s3_gen4_r8n16/firmware.bin
+            .pio/build/4d_systems_esp32s3_gen4_r8n16/bootloader.bin
+            .pio/build/4d_systems_esp32s3_gen4_r8n16/partitions.bin

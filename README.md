@@ -1,5 +1,6 @@
 # MqttAirQSensor
 
+[![Build](https://github.com/AlexandreLuce/MqttAirQSensor/actions/workflows/build.yml/badge.svg)](https://github.com/AlexandreLuce/MqttAirQSensor/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/AlexandreLuce/MqttAirQSensor)](https://github.com/AlexandreLuce/MqttAirQSensor/releases/latest)
 [![License: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
@@ -215,6 +216,8 @@ curl -X POST --data "led_brightness=60" http://mqttairqsensor-xxxx.local/api/dev
 > L'interface n'a pas d'authentification : toute personne sur le réseau local peut modifier les réglages.
 
 ## Tests
+
+Les tests tournent **sur la carte** (framework Unity). La CI GitHub compile le firmware et les tests à chaque push.
 
 Les tests tournent **sur la carte** (framework Unity) :
 
