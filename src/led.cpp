@@ -5,6 +5,7 @@
 
 #include "app_state.h"
 #include "network.h"
+#include "ota.h"
 #include "settings.h"
 
 static Adafruit_NeoPixel strip(1, LED_PIN, NEO_GRB + NEO_KHZ800);
@@ -32,6 +33,9 @@ float airQualityScore()
 
 LedState ledState()
 {
+    if (otaUploadActive())
+        return {COLOR_BOOT, LedMode::BlinkFast, "update", "Mise à jour du firmware en cours"};
+
     if (netApActive() && !netStaConnected())
         return {COLOR_AP, LedMode::Pulse, "ap", "Point d'accès de configuration actif"};
 

@@ -8,6 +8,7 @@
 #include "app_state.h"
 #include "led.h"
 #include "network.h"
+#include "ota.h"
 #include "settings.h"
 #include "web_page.h"
 
@@ -81,6 +82,9 @@ static void handleStatus()
     dev["hostname"] = netHostname();
     dev["uptime"] = now / 1000;
     dev["heap"] = ESP.getFreeHeap();
+    dev["built"] = __DATE__ " " __TIME__;
+    dev["partition"] = otaRunningPartition();
+    dev["ota_pending"] = otaPendingVerify();
     const time_t t = time(nullptr);
     if (t > 1700000000)
         dev["time"] = (uint32_t)t;
@@ -297,6 +301,75 @@ static void handleFactoryReset()
     scheduleRestart();
 }
 
+// True once a multipart file part started in the current /api/update request.
+static bool updateFileReceived = false;
+
+// Firmware upload (multipart/form-data, field "firmware"): data arrives chunk by chunk.
+static void handleUpdateUpload(HTTPUpload &upload)
+{
+    switch (upload.status)
+    {
+    case UPLOAD_FILE_START:
+        LOGF("[OTA] Receiving %s\n", upload.filename.c_str());
+        updateFileReceived = true;
+        otaUploadStart();
+        break;
+    case UPLOAD_FILE_WRITE:
+        otaUploadWrite(upload.buf, upload.currentSize);
+        break;
+    case UPLOAD_FILE_END:
+        otaUploadEnd();
+        break;
+    case UPLOAD_FILE_ABORTED: // the request ends here, without handleUpdateDone()
+        updateFileReceived = false;
+        otaUploadAbort();
+        break;
+    }
+    ledUpdate(); // keep the LED alive during the transfer
+}
+
+static void handleUpdateDone()
+{
+    const bool fileReceived = updateFileReceived;
+    updateFileReceived = false;
+
+    if (!fileReceived)
+        sendError(400, "Aucun fichier reçu (envoyez le firmware en multipart/form-data).");
+    else if (otaUploadSucceeded())
+    {
+        server.sendHeader("Connection", "close");
+        sendOk("Mise à jour installée. Redémarrage…");
+        scheduleRestart();
+    }
+    else
+    {
+        otaUploadAbort();
+        sendError(400, otaUploadError());
+    }
+}
+
+// server.on(uri, method, fn, ufn) also routes non-multipart POST bodies to ufn
+// ("raw" mode), where server.upload() is null and crashes (Arduino-ESP32 2.0.x).
+// This handler accepts multipart uploads only.
+class UpdateRequestHandler : public RequestHandler
+{
+public:
+    bool canHandle(HTTPMethod method, String uri) override { return method == HTTP_POST && uri == "/api/update"; }
+    bool canUpload(String uri) override { return uri == "/api/update"; }
+    bool handle(WebServer &, HTTPMethod method, String uri) override
+    {
+        if (!canHandle(method, uri))
+            return false;
+        handleUpdateDone();
+        return true;
+    }
+    void upload(WebServer &, String uri, HTTPUpload &upload) override
+    {
+        if (canUpload(uri))
+            handleUpdateUpload(upload);
+    }
+};
+
 static void handleNotFound()
 {
     if (captivePortalRedirect())
@@ -315,6 +388,7 @@ void webBegin()
     server.on("/api/scan", HTTP_GET, handleScan);
     server.on("/api/restart", HTTP_POST, handleRestart);
     server.on("/api/reset", HTTP_POST, handleFactoryReset);
+    server.addHandler(new UpdateRequestHandler());
     server.onNotFound(handleNotFound);
     server.begin();
 }

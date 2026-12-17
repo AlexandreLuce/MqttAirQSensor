@@ -17,6 +17,7 @@ suivre les valeurs en direct et tout configurer, sans recompiler.
 - [Installation](#installation)
 - [Première configuration](#première-configuration)
 - [Interface web](#interface-web)
+- [Mise à jour du firmware (OTA)](#mise-à-jour-du-firmware-ota)
 - [Code couleur de la LED](#code-couleur-de-la-led)
 - [MQTT](#mqtt)
 - [API HTTP](#api-http)
@@ -37,6 +38,7 @@ Documentation technique (architecture, machine d'états Wi-Fi, stockage) : [docs
 - LED RGB : **dégradé continu** vert → rouge selon la qualité de l'air, codes d'état, luminosité réglable en direct.
 - Reconnexion Wi-Fi et MQTT non bloquante (délai progressif), capteurs absents re-détectés automatiquement.
 - Accessible par mDNS : `http://mqttairqsensor-xxxx.local`.
+- **Mise à jour OTA** depuis l'interface web, avec vérification du fichier et **retour automatique** à la version précédente si la nouvelle plante au démarrage.
 
 ## Matériel et câblage
 
@@ -69,12 +71,16 @@ Télécharger `MqttAirQSensor-vX.Y.Z-factory.bin` depuis la [dernière release](
 
   ```bash
   pip install esptool
-  esptool.py --chip esp32s3 write_flash 0x0 MqttAirQSensor-v2.0.0-factory.bin
+  esptool.py --chip esp32s3 write_flash 0x0 MqttAirQSensor-v2.1.0-factory.bin
   ```
 
-> L'image `factory` efface les réglages enregistrés. Pour **mettre à jour** un capteur déjà configuré en gardant
-> ses réglages, flasher seulement `firmware.bin` à l'adresse `0x10000` :
-> `esptool.py --chip esp32s3 write_flash 0x10000 MqttAirQSensor-v2.0.0-firmware.bin`
+> L'image `factory` efface les réglages enregistrés. Pour **mettre à jour** un capteur déjà installé, utiliser
+> plutôt la [mise à jour par l'interface web](#mise-à-jour-du-firmware-ota). Par USB en gardant les réglages,
+> écrire `boot_app0.bin` **et** `firmware.bin` (après une mise à jour OTA, le capteur peut tourner sur la
+> 2e partition ; `boot_app0.bin` le ramène sur la 1re) :
+> `esptool.py --chip esp32s3 write_flash 0xe000 MqttAirQSensor-v2.1.0-boot_app0.bin 0x10000 MqttAirQSensor-v2.1.0-firmware.bin`
+>
+> Un capteur en **v2.0.0** n'a pas encore l'OTA : le passer une fois en v2.1.0 par USB.
 
 Si la carte n'est pas détectée : maintenir **BOOT**, appuyer sur **RESET**, relâcher **BOOT**, puis relancer.
 
@@ -110,9 +116,33 @@ toutes les 2 minutes tant que personne n'est connecté au point d'accès, puis �
   direct, valeurs R/V/B réellement envoyées à la LED, position sur le dégradé de qualité d'air.
 - **Wi-Fi** : recherche des réseaux, saisie du mot de passe (vide = conserver l'actuel).
 - **MQTT** : broker, port, utilisateur, mot de passe (jamais réaffiché), topic, intervalle.
-- **Appareil** : informations, redémarrage, réinitialisation des réglages.
+- **Appareil** : informations (version, date de compilation, partition active), mise à jour du firmware, redémarrage, réinitialisation des réglages.
 
 Chaque onglet a son adresse directe : `/#wifi`, `/#mqtt`, `/#device`.
+
+## Mise à jour du firmware (OTA)
+
+<p align="center"><img src="docs/img/ui-device.png" alt="Onglet Appareil : mise à jour du firmware" width="820"></p>
+
+1. Télécharger `MqttAirQSensor-vX.Y.Z-firmware.bin` depuis la [dernière release](https://github.com/AlexandreLuce/MqttAirQSensor/releases/latest).
+2. Interface web, onglet **Appareil** › *Mise à jour du firmware* › *Choisir un fichier…* › *Installer la mise à jour*.
+3. La progression s'affiche ; le capteur redémarre sur la nouvelle version (environ 15 s), réglages conservés.
+
+Sécurités :
+
+- **Fichier vérifié avant écriture** (dans le navigateur puis sur le capteur) : application ESP32-S3, pas une image
+  `factory` ni un bootloader, et présence du marqueur des firmwares MqttAirQSensor compatibles OTA. Un firmware
+  d'un autre projet, ou une version sans OTA, est refusé.
+- **Intégrité** : l'image (somme de contrôle et SHA-256) est vérifiée avant d'être sélectionnée au démarrage.
+  Le firmware en cours n'est pas touché : la mise à jour est écrite sur l'autre partition.
+- **Retour automatique** : la nouvelle version reste « en validation » pendant ses 30 premières secondes de
+  fonctionnement. Si elle plante avant, le capteur redémarre sur la version précédente.
+
+En ligne de commande :
+
+```bash
+curl -F "firmware=@MqttAirQSensor-v2.1.0-firmware.bin" http://mqttairqsensor-xxxx.local/api/update
+```
 
 ## Code couleur de la LED
 
@@ -126,6 +156,7 @@ Chaque onglet a son adresse directe : `/#wifi`, `/#mqtt`, `/#device`.
 | Bleu clignotant | Connexion au Wi-Fi |
 | Violet « respirant » | Point d'accès de configuration actif |
 | Rouge clignotant rapide | Capteur absent ou en erreur |
+| Blanc clignotant rapide | Mise à jour du firmware en cours |
 
 La couleur de qualité d'air suit un **indice continu de 1 à 5**, calculé à partir du **moins bon** des deux gaz :
 
@@ -206,14 +237,16 @@ mqtt:
 | GET | `/api/scan` | — | Recherche Wi-Fi asynchrone (rappeler tant que `scanning` vaut `true`) |
 | POST | `/api/restart` | — | Redémarrage |
 | POST | `/api/reset` | — | Efface tous les réglages et redémarre en point d'accès |
+| POST | `/api/update` | fichier `firmware` (multipart) | Mise à jour OTA puis redémarrage |
 
-Les `POST` attendent un formulaire `application/x-www-form-urlencoded`. Exemple :
+Les `POST` (sauf `/api/update`) attendent un formulaire `application/x-www-form-urlencoded`. Exemple :
 
 ```bash
 curl -X POST --data "led_brightness=60" http://mqttairqsensor-xxxx.local/api/device
 ```
 
-> L'interface n'a pas d'authentification : toute personne sur le réseau local peut modifier les réglages.
+> L'interface n'a pas d'authentification : toute personne sur le réseau local peut modifier les réglages
+> et installer un firmware. À n'utiliser que sur un réseau de confiance.
 
 ## Tests
 
@@ -226,6 +259,7 @@ pio test -e test
 | Suite | Contenu |
 |---|---|
 | `test_air_quality` | Indice continu (paliers, interpolation, pire des deux gaz, NaN), arrondi de niveau, dégradé de couleur (paliers, bornes, continuité) |
+| `test_firmware_image` | Vérification des fichiers OTA : en-tête ESP32-S3, refus des images factory/bootloader et autres puces, recherche du marqueur à cheval sur deux blocs |
 | `test_hardware` | Présence I2C de l'AHT21 et de l'ENS160, lecture plausible, initialisation et mesure de l'ENS160 avec compensation |
 
 ## Structure du projet
@@ -237,10 +271,12 @@ pio test -e test
 │   ├── web_server.cpp/.h # serveur HTTP et API JSON
 │   ├── web_page.h        # interface web (HTML/CSS/JS embarqués)
 │   ├── led.cpp/.h        # code couleur, fondu, luminosité de la LED
+│   ├── ota.cpp/.h        # mise à jour OTA, validation et retour automatique
 │   ├── settings.cpp/.h   # réglages persistants (NVS)
 │   └── app_state.h       # état partagé, macro de log
 ├── lib/
 │   ├── AirQuality/       # indice continu et dégradé (fonctions pures, testées)
+│   ├── FirmwareImage/    # vérification des fichiers firmware OTA (testée)
 │   └── Custom_AHT21/     # lecture de l'AHT21
 ├── test/                 # tests Unity exécutés sur la carte
 ├── docs/                 # schéma de câblage, architecture, captures
@@ -257,6 +293,8 @@ pio test -e test
 | Page `.local` introuvable | mDNS non pris en charge par le client (certains Android) : utiliser l'adresse IP. |
 | MQTT « Identifiants refusés » / « Non autorisé » | Vérifier utilisateur et mot de passe, et les ACL du broker. |
 | Température trop élevée | Éloigner le module de l'ESP32 et de son régulateur, qui chauffent. |
+| Mise à jour refusée | Utiliser `firmware.bin` (pas `factory.bin`) d'une version 2.1.0 ou plus récente. |
+| Retour à l'ancienne version après une mise à jour | La nouvelle a planté au démarrage : le retour automatique a fonctionné. Signaler le problème. |
 | Logs série | Ajouter `-D DEBUG=1` dans `build_flags`, puis moniteur série à 115200 bauds. |
 
 ## Crédits et licence

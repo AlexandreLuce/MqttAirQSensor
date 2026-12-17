@@ -114,8 +114,49 @@ pas en NVS. Les mots de passe ne sont jamais renvoyés par l'API.
 | `0x0` | bootloader |
 | `0x8000` | table de partitions |
 | `0x9000` | NVS (réglages) |
-| `0xE000` | otadata (`boot_app0.bin`) |
-| `0x10000` | application (`firmware.bin`) |
+| `0xE000` | otadata : partition de démarrage et état des mises à jour (`boot_app0.bin` = démarrer sur `app0`) |
+| `0x10000` | `app0` : application (`firmware.bin`), 6,25 Mo |
+| `0x650000` | `app1` : seconde application, cible des mises à jour OTA en alternance |
+| `0xC90000` | SPIFFS (inutilisé) |
 
 L'image `factory.bin` de la release couvre de `0x0` à la fin de l'application, NVS compris : elle remet donc les
-réglages à zéro. `firmware.bin` seul, écrit en `0x10000`, les conserve.
+réglages à zéro. Pour une mise à jour par USB qui conserve les réglages, écrire `boot_app0.bin` en `0xE000` et
+`firmware.bin` en `0x10000`.
+
+## Mise à jour OTA
+
+```mermaid
+sequenceDiagram
+    participant N as Navigateur
+    participant W as web_server.cpp
+    participant O as ota.cpp
+    participant F as Flash (partition libre)
+    participant B as Bootloader
+
+    N->>N: vérifie l'en-tête du fichier (puce, application)
+    N->>W: POST /api/update (multipart, par blocs)
+    W->>O: otaUploadStart()
+    loop chaque bloc d'environ 1,4 ko
+        W->>O: otaUploadWrite(bloc)
+        O->>O: 1er bloc : FirmwareImage::checkHeader()
+        O->>O: MarkerScanner : recherche du marqueur
+        O->>F: Update.write()
+    end
+    W->>O: otaUploadEnd()
+    O->>F: Update.end() : vérifie SHA-256, sélectionne la partition
+    W-->>N: 200 OK, redémarrage
+    B->>B: nouvelle image : état NEW → PENDING_VERIFY
+    Note over O: après 30 s sans plantage : esp_ota_mark_app_valid_cancel_rollback()
+    B->>B: plantage avant validation : image ABORTED, retour à la version précédente
+```
+
+- Les vérifications du fichier sont des fonctions pures dans `lib/FirmwareImage`, testées par `test_firmware_image`.
+  Le navigateur fait les mêmes contrôles d'en-tête, pour répondre avant d'envoyer 900 ko.
+- Le marqueur `MqttAirQSensor:ota-v1` est une chaîne présente dans tout firmware compatible OTA. Une image sans ce
+  marqueur (autre projet, ou v2.0.0 sans OTA) est refusée, pour ne pas perdre la mise à jour à distance.
+- Le cœur Arduino valide d'office une nouvelle image au démarrage. `ota.cpp` redéfinit `verifyRollbackLater()`
+  pour reporter cette validation à 30 s de fonctionnement, ce qui active le retour automatique de l'ESP-IDF.
+- Pendant l'envoi, la boucle principale est suspendue (le serveur web lit tout le corps de la requête) ; la LED
+  est mise à jour depuis le gestionnaire d'envoi et clignote en blanc.
+- Test du retour automatique : compiler avec `-D SIMULATE_BOOT_CRASH`, installer ce firmware par OTA, puis
+  constater que le capteur revient sur la version précédente.

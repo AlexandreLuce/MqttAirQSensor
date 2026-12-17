@@ -7,7 +7,9 @@
 // ---------------------------------------------------------------------------
 
 #define PROJECT_NAME "MqttAirQSensor"
-#define FW_VERSION "2.0.0"
+#ifndef FW_VERSION
+#define FW_VERSION "2.1.0"
+#endif
 
 // Optional compile-time defaults, used only when nothing is stored in NVS yet.
 // Set them from platformio.ini (build_flags) rather than in the source code, e.g.

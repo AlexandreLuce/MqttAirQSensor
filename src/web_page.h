@@ -150,6 +150,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 #toast.err{border-color:rgba(239,68,68,.6);color:#fca5a5}
 #offline{display:none;margin-top:14px;padding:10px 14px;border-radius:12px;background:rgba(239,68,68,.12);
   border:1px solid rgba(239,68,68,.35);color:#fca5a5;font-size:14px}
+.file{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;border:1px dashed rgba(255,255,255,.18);
+  border-radius:12px;background:rgba(0,0,0,.18);margin:12px 0}
+.file input{display:none}
+.file .fn{font-size:13px;color:var(--muted);word-break:break-all}
+.ota-bar{height:10px;border-radius:10px;background:rgba(255,255,255,.07);overflow:hidden;margin:12px 0 6px;display:none}
+.ota-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
+.ota-msg{font-size:13px;min-height:18px}
+.ota-msg.err{color:#fca5a5}.ota-msg.ok{color:#6ee7b7}
+a{color:var(--accent)}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:28px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -335,16 +344,33 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:28px}
 <!-- ============================ DEVICE ============================ -->
 <section class="tab" id="tab-device">
   <div class="grid g-2">
-    <div class="card" style="grid-column:1/-1">
+    <div class="card">
       <h2>Informations</h2>
       <dl class="kv">
         <dt>Firmware</dt><dd id="iVer">—</dd>
+        <dt>Compilé le</dt><dd id="iBuilt">—</dd>
+        <dt>Partition active</dt><dd id="iPart">—</dd>
         <dt>Identifiant</dt><dd id="iId">—</dd>
         <dt>Nom d'hôte</dt><dd id="iHost">—</dd>
         <dt>Capteur AHT21</dt><dd id="iAht">—</dd>
         <dt>Capteur ENS160</dt><dd id="iEns">—</dd>
         <dt>Mémoire libre</dt><dd id="iHeap">—</dd>
       </dl>
+    </div>
+    <div class="card">
+      <h2>Mise à jour du firmware (OTA)</h2>
+      <p class="hint">Choisir le fichier <code>MqttAirQSensor-vX.Y.Z-firmware.bin</code> d'une
+        <a href="https://github.com/AlexandreLuce/MqttAirQSensor/releases/latest" target="_blank" rel="noopener">release</a>
+        (pas le fichier <code>factory</code>). Les réglages sont conservés.</p>
+      <div class="file">
+        <label class="btn ghost" for="otaFile">Choisir un fichier…</label>
+        <input type="file" id="otaFile" accept=".bin,application/octet-stream">
+        <span class="fn" id="otaName">Aucun fichier sélectionné</span>
+      </div>
+      <div class="actions"><button class="btn" id="otaBtn" type="button" disabled>Installer la mise à jour</button></div>
+      <div class="ota-bar" id="otaBarWrap"><i id="otaBar"></i></div>
+      <div class="ota-msg" id="otaMsg"></div>
+      <p class="hint" style="margin-top:8px">En cas de plantage au démarrage, l'appareil revient automatiquement à la version précédente.</p>
     </div>
   </div>
   <div class="card" style="margin-top:16px">
@@ -367,7 +393,8 @@ const LEGEND=[
   ["boot","#f1f5f9","Démarrage / attente de mesure","fixe"],
   ["wifi","#3b82f6","Connexion au Wi-Fi","clignote"],
   ["ap","#a855f7","Point d'accès de configuration","respire"],
-  ["error","#ef4444","Erreur capteur","clignote vite"]
+  ["error","#ef4444","Erreur capteur","clignote vite"],
+  ["update","#f1f5f9","Mise à jour du firmware","clignote vite"]
 ];
 const COLORS=Object.fromEntries(LEGEND.map(l=>[l[0],l[1]]));
 const MODES={solid:"Fixe",blink:"Clignotement lent",blinkfast:"Clignotement rapide",pulse:"Respiration"};
@@ -484,9 +511,13 @@ function render(s){
   $("iVer").textContent=d.version;$("iId").textContent=d.id;$("iHost").textContent=d.hostname;
   $("iAht").textContent=se.aht_ok?"OK":"Non détecté";$("iEns").textContent=se.ens_ok?"OK":"Non détecté";
   $("iHeap").textContent=Math.round(d.heap/1024)+" Ko";
+  $("iBuilt").textContent=d.built||"—";
+  $("iPart").textContent=(d.partition||"—")+(d.ota_pending?" · en validation":"");
 }
 
+let otaBusy=false;
 async function refresh(){
+  if(otaBusy)return;
   try{
     const r=await fetch("/api/status",{cache:"no-store"});render(await r.json());$("offline").style.display="none";
   }catch(e){$("offline").style.display="block";}
@@ -553,6 +584,55 @@ function showBrightness(b){
 $("bri").oninput=e=>{
   briEditing=true;showBrightness(e.target.value);clearTimeout(briT);
   briT=setTimeout(async()=>{await post("/api/device",{led_brightness:e.target.value},true);briEditing=false;refresh();},300);
+};
+/* firmware update */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function otaStatus(msg,kind){const m=$("otaMsg");m.textContent=msg;m.className="ota-msg"+(kind?" "+kind:"");}
+function otaProgress(p){$("otaBarWrap").style.display="block";$("otaBar").style.width=p+"%";}
+function otaLock(on){otaBusy=on;$("otaBtn").disabled=on||!$("otaFile").files.length;$("otaFile").disabled=on;}
+$("otaFile").onchange=()=>{
+  const f=$("otaFile").files[0];
+  $("otaName").textContent=f?`${f.name} · ${Math.round(f.size/1024)} Ko`:"Aucun fichier sélectionné";
+  $("otaBtn").disabled=!f;otaStatus("");$("otaBarWrap").style.display="none";
+};
+/* same checks as the device, to answer before sending the file */
+async function checkImage(f){
+  if(f.size<4096||f.size>0x640000)return "Taille inattendue pour un firmware.";
+  const v=new DataView(await f.slice(0,64).arrayBuffer());
+  if(v.getUint8(0)!==0xE9)return "Ce fichier n'est pas un firmware ESP32.";
+  if(v.getUint16(12,true)!==9)return "Firmware prévu pour une autre puce que l'ESP32-S3.";
+  if(v.getUint32(32,true)!==0xABCD5432)return "Image complète (factory) ou bootloader : choisir le fichier firmware.bin.";
+  return "";
+}
+async function waitReboot(){
+  const t0=Date.now();await sleep(5000);
+  while(Date.now()-t0<120000){
+    try{
+      const s=await (await fetch("/api/status",{cache:"no-store"})).json();
+      if(s.device.uptime<180){
+        otaLock(false);render(s);
+        otaStatus(`Mise à jour réussie : version ${s.device.version} (${s.device.partition}). Validation automatique après 30 s de fonctionnement.`,"ok");
+        return;
+      }
+    }catch(e){}
+    await sleep(2000);
+  }
+  otaLock(false);otaStatus("L'appareil ne répond pas encore : rechargez la page dans un instant.","err");
+}
+$("otaBtn").onclick=async()=>{
+  const f=$("otaFile").files[0];if(!f)return;
+  const err=await checkImage(f);if(err){otaStatus(err,"err");return;}
+  if(!confirm(`Installer ${f.name} ? L'appareil redémarrera à la fin.`))return;
+  const fd=new FormData();fd.append("firmware",f,f.name);
+  const x=new XMLHttpRequest();x.open("POST","/api/update");
+  x.upload.onprogress=e=>{if(e.lengthComputable){const p=e.loaded/e.total*100;otaProgress(p);otaStatus(`Envoi… ${Math.round(p)} %`);}};
+  x.onload=()=>{
+    let j={};try{j=JSON.parse(x.responseText);}catch(e){}
+    if(x.status===200&&j.ok){otaProgress(100);otaStatus("Installée. Redémarrage de l'appareil…");waitReboot();}
+    else{otaLock(false);otaStatus(j.message||"Échec de la mise à jour.","err");}
+  };
+  x.onerror=()=>{otaLock(false);otaStatus("Connexion interrompue pendant l'envoi.","err");};
+  otaLock(true);otaProgress(0);otaStatus("Envoi…");x.send(fd);
 };
 $("restartBtn").onclick=()=>{if(confirm("Redémarrer l'appareil ?"))post("/api/restart",{});};
 $("resetBtn").onclick=()=>{if(confirm("Effacer les réglages Wi-Fi et MQTT ? L'appareil redémarrera en point d'accès."))post("/api/reset",{});};

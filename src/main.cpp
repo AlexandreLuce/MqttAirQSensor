@@ -16,6 +16,7 @@
 #include "app_state.h"
 #include "led.h"
 #include "network.h"
+#include "ota.h"
 #include "settings.h"
 #include "web_server.h"
 
@@ -140,6 +141,13 @@ void setup()
     Serial.begin(115200);
     LOGF("\n%s %s starting...\n", PROJECT_NAME, FW_VERSION);
 
+#ifdef SIMULATE_BOOT_CRASH
+    // Test build only: crashes at boot to check that the OTA rollback restores
+    // the previous firmware (see docs/architecture.md).
+    delay(500);
+    abort();
+#endif
+
     ledBegin();
     settingsLoad();
 
@@ -159,6 +167,7 @@ void loop()
 
     netLoop();
     webLoop();
+    otaLoop();
 
     // Retry the initialisation of a missing sensor.
     if ((!app.ahtOk || !app.ensOk) && now - lastSensorRetry > SENSOR_RETRY_MS)

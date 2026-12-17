@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.1.0] - 2026-12-17
+
+### Ajouté
+- Mise à jour du firmware **OTA depuis l'interface web** (onglet Appareil), avec barre de progression, et route `POST /api/update`.
+- Vérification du fichier avant écriture : application ESP32-S3, refus des images factory/bootloader, marqueur des firmwares MqttAirQSensor compatibles OTA.
+- **Retour automatique** à la version précédente si un nouveau firmware plante pendant ses 30 premières secondes.
+- Informations de l'appareil : date de compilation, partition active, état « en validation ».
+- État LED « mise à jour en cours » (blanc clignotant rapide).
+- Tests Unity de la vérification des fichiers firmware (`test_firmware_image`).
+
+### Modifié
+- Mise à jour par USB : écrire aussi `boot_app0.bin` (le capteur peut tourner sur la 2e partition après une mise à jour OTA).
+
 ## [2.0.0] - 2026-12-17
 
 Première version publiée sous le nom **MqttAirQSensor**.
