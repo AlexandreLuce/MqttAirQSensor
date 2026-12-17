@@ -217,9 +217,7 @@ curl -X POST --data "led_brightness=60" http://mqttairqsensor-xxxx.local/api/dev
 
 ## Tests
 
-Les tests tournent **sur la carte** (framework Unity). La CI GitHub compile le firmware et les tests à chaque push.
-
-Les tests tournent **sur la carte** (framework Unity) :
+Les tests s'exécutent **sur la carte** (framework Unity) ; la CI GitHub compile le firmware et les tests à chaque push :
 
 ```bash
 pio test -e test
