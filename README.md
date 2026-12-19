@@ -8,6 +8,12 @@ Capteur de qualité d'air Wi-Fi à base d'**ESP32-S3**, d'un **ENS160** (eCO₂,
 (température, humidité). Il publie ses mesures en JSON sur un broker **MQTT** et embarque une **interface web** pour
 suivre les valeurs en direct et tout configurer, sans recompiler.
 
+> **In English:** Wi-Fi indoor air quality sensor built on an ESP32-S3 with an ENS160 (eCO₂, TVOC, UBA air quality
+> index) and an AHT21 (temperature, humidity). It publishes JSON readings to an MQTT broker and has a built-in web
+> interface (in French) for live values and configuration, a fallback access point with captive portal, OTA firmware
+> updates and an RGB LED showing air quality as a green-to-red gradient. Ready-to-flash binaries are in the
+> [releases](https://github.com/AlexandreLuce/MqttAirQSensor/releases/latest).
+
 <p align="center"><img src="docs/img/ui-dash.png" alt="Tableau de bord de l'interface web" width="820"></p>
 
 ## Sommaire
@@ -109,7 +115,7 @@ toutes les 2 minutes tant que personne n'est connecté au point d'accès, puis �
 
 | Tableau de bord | Wi-Fi | MQTT | Mobile |
 |---|---|---|---|
-| <img src="docs/img/ui-dash.png" width="260"> | <img src="docs/img/ui-wifi.png" width="260"> | <img src="docs/img/ui-mqtt.png" width="260"> | <img src="docs/img/ui-mobile.png" width="150"> |
+| <img src="docs/img/ui-dash.png" alt="Tableau de bord : indice UBA, température, humidité, eCO₂ et TVOC" width="260"> | <img src="docs/img/ui-wifi.png" alt="Onglet Wi-Fi : recherche des réseaux et mot de passe" width="260"> | <img src="docs/img/ui-mqtt.png" alt="Onglet MQTT : broker, port, identifiants, topic et intervalle" width="260"> | <img src="docs/img/ui-mobile.png" alt="Interface web sur téléphone" width="150"> |
 
 - **Tableau de bord** : jauge d'indice UBA, température, humidité, eCO₂, TVOC avec niveau, état des connexions.
 - **Voyant LED** : LED virtuelle reproduisant la vraie (couleur, clignotement), curseur de **luminosité** appliqué en
